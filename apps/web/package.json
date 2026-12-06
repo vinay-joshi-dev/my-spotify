@@ -1,0 +1,44 @@
+{
+  "name": "@sonora/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^4.1.3",
+    "@sonora/shared": "workspace:*",
+    "@sonora/ui": "workspace:*",
+    "@sonora/validation": "workspace:*",
+    "@tanstack/react-query": "^5.108.5",
+    "better-auth": "^1.7.29",
+    "hls.js": "^1.7.4",
+    "lucide-react": "^0.483.0",
+    "motion": "^12.4.10",
+    "next": "16.5.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-hook-form": "^7.54.2",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.24.2",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.1.1"
+  }
+}

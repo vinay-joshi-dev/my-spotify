@@ -1,0 +1,658 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ARTIST
+  MODERATOR
+  ADMIN
+}
+
+enum AlbumType {
+  ALBUM
+  SINGLE
+  EP
+  COMPILATION
+}
+
+enum AudioQuality {
+  STANDARD
+  HIGH
+  LOSSLESS
+}
+
+enum RepeatMode {
+  OFF
+  ALL
+  ONE
+}
+
+enum PlaybackEventType {
+  PLAY
+  PAUSE
+  COMPLETE
+  SKIP
+  SEEK
+}
+
+enum SubscriptionTier {
+  FREE
+  PREMIUM_MONTHLY
+  PREMIUM_YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+  EXPIRED
+}
+
+enum PaymentProvider {
+  STRIPE
+  RAZORPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum UploadStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum NotificationType {
+  NEW_RELEASE
+  PLAYLIST_INVITE
+  NEW_FOLLOWER
+  BILLING
+  SYSTEM
+}
+
+enum FollowTargetType {
+  ARTIST
+  USER
+  PLAYLIST
+}
+
+model User {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String
+  email                 String   @unique
+  emailVerified         Boolean  @default(false)
+  image                 String?
+  username              String?  @unique
+  role                  UserRole @default(USER)
+  bio                   String?
+  country               String   @default("US")
+  isProfilePublic       Boolean  @default(true)
+  showListeningActivity Boolean  @default(true)
+  isBanned              Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  sessions              Session[]
+  accounts              Account[]
+  preference            UserPreference?
+  playlists             Playlist[]               @relation("PlaylistOwner")
+  collaborations        PlaylistCollaborator[]
+  likedTracks           LikedTrack[]
+  savedAlbums           SavedAlbum[]
+  follows               Follow[]                 @relation("FollowSource")
+  followers             Follow[]                 @relation("FollowTargetUser")
+  listeningHistory      ListeningHistory[]
+  playbackEvents        PlaybackEvent[]
+  queue                 Queue?
+  subscriptions         Subscription[]
+  payments              Payment[]
+  notifications         Notification[]
+  recommendations       Recommendation[]
+  downloads             Download[]
+  searchHistory         SearchHistory[]
+  hostedSessions        ListeningSession[]       @relation("SessionHost")
+  sessionMemberships    ListeningSessionMember[]
+  uploadJobs            UploadJob[]
+  auditLogs             AdminAuditLog[]          @relation("AuditActor")
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  accountId             String
+  providerId            String
+  userId                String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Artist {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  slug             String   @unique
+  bio              String?
+  imageUrl         String?
+  bannerUrl        String?
+  verified         Boolean  @default(false)
+  monthlyListeners Int      @default(0)
+  country          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  albums    Album[]
+  tracks    Track[]
+  followers Follow[] @relation("FollowTargetArtist")
+
+  @@index([name])
+  @@index([monthlyListeners(sort: Desc)])
+}
+
+model Album {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String    @unique
+  artistId    String    @db.Uuid
+  artist      Artist    @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  coverUrl    String?
+  releaseDate DateTime
+  albumType   AlbumType @default(ALBUM)
+  label       String?
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tracks      Track[]
+  savedBy     SavedAlbum[]
+
+  @@index([artistId])
+  @@index([releaseDate(sort: Desc)])
+  @@index([title])
+}
+
+model Track {
+  id             String   @id @default(uuid()) @db.Uuid
+  title          String
+  slug           String   @unique
+  artistId       String   @db.Uuid
+  artist         Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  albumId        String?  @db.Uuid
+  album          Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  durationSec    Int
+  trackNumber    Int      @default(1)
+  discNumber     Int      @default(1)
+  explicit       Boolean  @default(false)
+  playCount      Int      @default(0)
+  sourceKey      String?
+  audioKey       String?
+  hlsManifestKey String?
+  coverUrl       String?
+  mood           String?
+  bpm            Int?
+  energy         Float    @default(0.5)
+  valence        Float    @default(0.5)
+  danceability   Float    @default(0.5)
+  acousticness   Float    @default(0.3)
+  embedding      Float[]  @default([])
+  isLicensed     Boolean  @default(true)
+  isPublished    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  genres           TrackGenre[]
+  renditions       TrackRendition[]
+  lyrics           Lyrics?
+  playlistTracks   PlaylistTrack[]
+  likedBy          LikedTrack[]
+  listeningHistory ListeningHistory[]
+  playbackEvents   PlaybackEvent[]
+  queueItems       QueueItem[]
+  recommendations  Recommendation[]
+  downloads        Download[]
+  uploadJobs       UploadJob[]
+
+  @@index([artistId])
+  @@index([albumId])
+  @@index([playCount(sort: Desc)])
+  @@index([mood])
+  @@index([createdAt(sort: Desc)])
+}
+
+model TrackRendition {
+  id        String       @id @default(uuid()) @db.Uuid
+  trackId   String       @db.Uuid
+  track     Track        @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  quality   AudioQuality
+  format    String       // mp3 | aac | hls
+  bitrate   Int
+  storageKey String
+  sizeBytes Int          @default(0)
+  createdAt DateTime     @default(now())
+
+  @@unique([trackId, quality, format])
+  @@index([trackId])
+}
+
+model Genre {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  colorHex    String   @default("#1DB954")
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  tracks TrackGenre[]
+}
+
+model TrackGenre {
+  trackId String @db.Uuid
+  genreId String @db.Uuid
+  track   Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([trackId, genreId])
+  @@index([genreId])
+}
+
+model Playlist {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  description     String?
+  coverUrl        String?
+  ownerId         String   @db.Uuid
+  owner           User     @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  isPublic        Boolean  @default(true)
+  isCollaborative Boolean  @default(false)
+  isFeatured      Boolean  @default(false)
+  version         Int      @default(1)
+  shareCode       String   @unique @default(uuid())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tracks        PlaylistTrack[]
+  collaborators PlaylistCollaborator[]
+  followers     Follow[]               @relation("FollowTargetPlaylist")
+
+  @@index([ownerId])
+  @@index([isPublic, isFeatured])
+}
+
+model PlaylistTrack {
+  id         String   @id @default(uuid()) @db.Uuid
+  playlistId String   @db.Uuid
+  trackId    String   @db.Uuid
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  position   Int
+  addedById  String?  @db.Uuid
+  addedAt    DateTime @default(now())
+
+  @@unique([playlistId, trackId])
+  @@index([playlistId, position])
+}
+
+model PlaylistCollaborator {
+  id         String   @id @default(uuid()) @db.Uuid
+  playlistId String   @db.Uuid
+  userId     String   @db.Uuid
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canEdit    Boolean  @default(true)
+  addedAt    DateTime @default(now())
+
+  @@unique([playlistId, userId])
+  @@index([userId])
+}
+
+model LikedTrack {
+  userId    String   @db.Uuid
+  trackId   String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, trackId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model SavedAlbum {
+  userId    String   @db.Uuid
+  albumId   String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, albumId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Follow {
+  id               String           @id @default(uuid()) @db.Uuid
+  followerId       String           @db.Uuid
+  follower         User             @relation("FollowSource", fields: [followerId], references: [id], onDelete: Cascade)
+  targetType       FollowTargetType
+  targetArtistId   String?          @db.Uuid
+  targetArtist     Artist?          @relation("FollowTargetArtist", fields: [targetArtistId], references: [id], onDelete: Cascade)
+  targetUserId     String?          @db.Uuid
+  targetUser       User?            @relation("FollowTargetUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  targetPlaylistId String?          @db.Uuid
+  targetPlaylist   Playlist?        @relation("FollowTargetPlaylist", fields: [targetPlaylistId], references: [id], onDelete: Cascade)
+  createdAt        DateTime         @default(now())
+
+  @@unique([followerId, targetType, targetArtistId])
+  @@unique([followerId, targetType, targetUserId])
+  @@unique([followerId, targetType, targetPlaylistId])
+  @@index([followerId, targetType])
+}
+
+model ListeningHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  trackId     String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track       Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  playedAt    DateTime @default(now())
+  durationSec Int      @default(0)
+  completed   Boolean  @default(false)
+
+  @@index([userId, playedAt(sort: Desc)])
+  @@index([trackId])
+}
+
+model PlaybackEvent {
+  id                  String            @id @default(uuid()) @db.Uuid
+  userId              String            @db.Uuid
+  trackId             String            @db.Uuid
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track               Track             @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  eventType           PlaybackEventType
+  positionSec         Float             @default(0)
+  durationListenedSec Float             @default(0)
+  quality             AudioQuality      @default(STANDARD)
+  source              String            @default("web")
+  createdAt           DateTime          @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([trackId, eventType])
+}
+
+model Queue {
+  id             String      @id @default(uuid()) @db.Uuid
+  userId         String      @unique @db.Uuid
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentTrackId String?     @db.Uuid
+  positionSec    Float       @default(0)
+  isPlaying      Boolean     @default(false)
+  shuffle        Boolean     @default(false)
+  repeatMode     RepeatMode  @default(OFF)
+  volume         Float       @default(0.85)
+  playbackSpeed  Float       @default(1.0)
+  updatedAt      DateTime    @updatedAt
+  items          QueueItem[]
+}
+
+model QueueItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  queueId   String   @db.Uuid
+  trackId   String   @db.Uuid
+  queue     Queue    @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  position  Int
+  addedAt   DateTime @default(now())
+
+  @@index([queueId, position])
+}
+
+model Lyrics {
+  id        String   @id @default(uuid()) @db.Uuid
+  trackId   String   @unique @db.Uuid
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  lrcText   String?
+  plainText String
+  language  String   @default("en")
+  isSynced  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @db.Uuid
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier               SubscriptionTier   @default(FREE)
+  status             SubscriptionStatus @default(ACTIVE)
+  provider           PaymentProvider?
+  providerSubId      String?            @unique
+  providerCustomerId String?
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id                String          @id @default(uuid()) @db.Uuid
+  userId            String          @db.Uuid
+  subscriptionId    String?         @db.Uuid
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription      Subscription?   @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  provider          PaymentProvider
+  providerPaymentId String          @unique
+  amount            Int
+  currency          String          @default("USD")
+  status            PaymentStatus   @default(PENDING)
+  planId            SubscriptionTier
+  metadata          Json?
+  createdAt         DateTime        @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+}
+
+model UserPreference {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @unique @db.Uuid
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredQuality AudioQuality @default(STANDARD)
+  crossfadeSeconds Int          @default(0)
+  gaplessPlayback  Boolean      @default(true)
+  explicitFilter   Boolean      @default(false)
+  favoriteGenres   String[]     @default([])
+  favoriteMoods    String[]     @default([])
+  tasteEmbedding   Float[]      @default([])
+  updatedAt        DateTime     @updatedAt
+}
+
+model Recommendation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  trackId   String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  score     Float
+  reason    String
+  bucket    String   @default("discover_weekly")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, trackId, bucket])
+  @@index([userId, bucket, score(sort: Desc)])
+}
+
+model Download {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @db.Uuid
+  trackId      String       @db.Uuid
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track        Track        @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  quality      AudioQuality @default(HIGH)
+  downloadedAt DateTime     @default(now())
+
+  @@unique([userId, trackId])
+  @@index([userId])
+}
+
+model Podcast {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String   @unique
+  host        String
+  description String?
+  coverUrl    String?
+  category    String   @default("Music & Culture")
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  episodes Episode[]
+
+  @@index([title])
+}
+
+model Episode {
+  id          String   @id @default(uuid()) @db.Uuid
+  podcastId   String   @db.Uuid
+  podcast     Podcast  @relation(fields: [podcastId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  audioKey    String?
+  durationSec Int
+  publishedAt DateTime @default(now())
+  episodeNum  Int      @default(1)
+
+  @@index([podcastId, publishedAt(sort: Desc)])
+}
+
+model SearchHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([query])
+}
+
+model ListeningSession {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  hostId         String   @db.Uuid
+  host           User     @relation("SessionHost", fields: [hostId], references: [id], onDelete: Cascade)
+  currentTrackId String?  @db.Uuid
+  positionSec    Float    @default(0)
+  isPlaying      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members ListeningSessionMember[]
+}
+
+model ListeningSessionMember {
+  id        String           @id @default(uuid()) @db.Uuid
+  sessionId String           @db.Uuid
+  userId    String           @db.Uuid
+  session   ListeningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime         @default(now())
+
+  @@unique([sessionId, userId])
+}
+
+model UploadJob {
+  id          String       @id @default(uuid()) @db.Uuid
+  trackId     String       @db.Uuid
+  track       Track        @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  uploadedBy  String       @db.Uuid
+  uploader    User         @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  originalKey String
+  status      UploadStatus @default(PENDING)
+  progress    Int          @default(0)
+  errorMsg    String?
+  attempts    Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @db.Uuid
+  actor      User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([entityType, createdAt(sort: Desc)])
+}

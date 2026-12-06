@@ -1,0 +1,39 @@
+{
+  "name": "sonora",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-grade Spotify-inspired music streaming platform monorepo",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @sonora/database db:generate",
+    "db:migrate": "pnpm --filter @sonora/database db:migrate",
+    "db:push": "pnpm --filter @sonora/database db:push",
+    "db:seed": "pnpm --filter @sonora/database db:seed",
+    "test:e2e": "pnpm --filter @sonora/web test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "turbo": "^2.5.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "ffmpeg-static",
+      "prisma"
+    ]
+  }
+}
