@@ -17,7 +17,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["RUN_DB_TESTS"]
     },
     "db:generate": {
       "cache": false

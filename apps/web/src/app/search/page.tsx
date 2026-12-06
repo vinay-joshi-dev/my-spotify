@@ -331,7 +331,7 @@ export default function SearchPage() {
                       track={t}
                       index={idx}
                       queueContext={onlineResults}
-                      onAddToPlaylist={setPlaylistModalTrack}
+                      onAddToPlaylist={setPlaylistTrack}
                     />
                   ))}
                 </div>
